@@ -38,6 +38,15 @@ type TooltipGrafico = {
     pendente: number;
 };
 
+type TooltipPizza = {
+    visivel: boolean;
+    x: number;
+    y: number;
+    nome: string;
+    valor: number;
+    percentual: number;
+};
+
 @Component({
     selector: 'app-expense-analysis',
     standalone: true,
@@ -52,6 +61,51 @@ type TooltipGrafico = {
     </section>
 
     <section class="container analysis-page">
+      <form class="card filter-card" [formGroup]="form" (ngSubmit)="pesquisar()">
+        <div class="filter-heading">
+          <span class="filter-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M7 2h2v2h6V2h2v2h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3V2Zm13 8H4v10h16V10ZM4 8h16V6H4v2Z"/>
+            </svg>
+          </span>
+
+          <div>
+            <h2>Filtros da análise</h2>
+            <small>Escolha o período e o histórico</small>
+          </div>
+        </div>
+
+        @if (erro()) {
+          <div class="error">{{ erro() }}</div>
+        }
+
+        <div class="field month-field">
+          <label>Mês de análise</label>
+          <input formControlName="mes" type="month">
+
+          @if (form.controls.mes.touched && form.controls.mes.hasError('required')) {
+            <small class="field-error">Informe o mês para análise.</small>
+          }
+        </div>
+
+        <div class="field history-field">
+          <label>Histórico</label>
+          <select formControlName="quantidadeMeses">
+            <option [ngValue]="3">Últimos 3 meses</option>
+            <option [ngValue]="6">Últimos 6 meses</option>
+            <option [ngValue]="12">Últimos 12 meses</option>
+          </select>
+        </div>
+
+        <button
+          type="submit"
+          class="btn btn-primary"
+          [disabled]="loading()"
+        >
+          {{ loading() ? 'Analisando...' : 'Analisar gastos' }}
+        </button>
+      </form>
+
       <section class="summary-grid">
         <article class="card kpi">
           <span>Total do mês</span>
@@ -221,85 +275,90 @@ type TooltipGrafico = {
         }
       </article>
 
-      <section class="bottom-grid">
-        <form class="card filter-card" [formGroup]="form" (ngSubmit)="pesquisar()">
-          <h2>Filtros</h2>
-
-          @if (erro()) {
-            <div class="error">{{ erro() }}</div>
-          }
-
-          <div class="field">
-            <label>Mês de análise</label>
-            <input formControlName="mes" type="month">
-
-            @if (form.controls.mes.touched && form.controls.mes.hasError('required')) {
-              <small class="field-error">Informe o mês para análise.</small>
-            }
+      <article class="card chart-card pie-card">
+        <div class="card-title">
+          <div>
+            <h2>Gastos por categoria</h2>
+            <small>{{ periodoSelecionadoFormatado() }}</small>
           </div>
+        </div>
 
-          <div class="field">
-            <label>Histórico</label>
-            <select formControlName="quantidadeMeses">
-              <option [ngValue]="3">Últimos 3 meses</option>
-              <option [ngValue]="6">Últimos 6 meses</option>
-              <option [ngValue]="12">Últimos 12 meses</option>
-            </select>
-          </div>
-
-          <button
-            type="submit"
-            class="btn btn-primary"
-            [disabled]="loading()"
-          >
-            {{ loading() ? 'Analisando...' : 'Analisar gastos' }}
-          </button>
-        </form>
-
-        <article class="card chart-card pie-card">
-          <div class="card-title">
-            <div>
-              <h2>Gastos por categoria</h2>
-              <small>{{ periodoSelecionadoFormatado() }}</small>
-            </div>
-          </div>
-
-          @if (loading()) {
-            <div class="empty">Carregando gráfico...</div>
-          } @else if (categoriasAnalise().length === 0) {
-            <div class="empty">Nenhum gasto encontrado para o mês selecionado.</div>
-          } @else {
-            <div class="pie-area">
+        @if (loading()) {
+          <div class="empty">Carregando gráfico...</div>
+        } @else if (categoriasAnalise().length === 0) {
+          <div class="empty">Nenhum gasto encontrado para o mês selecionado.</div>
+        } @else {
+          <div class="pie-area">
+            <div
+              class="pie-chart-box"
+              (mouseleave)="esconderTooltipPizza()"
+            >
               <div
                 class="pie-chart"
                 [style.background]="pizzaGradient()"
               >
+                <svg
+                  class="pie-hit-layer"
+                  viewBox="0 0 260 260"
+                  role="img"
+                  aria-label="Gráfico de pizza por categoria"
+                >
+                  @for (categoria of categoriasAnalise(); track categoria.nome; let i = $index) {
+                    <path
+                      [attr.d]="getPizzaSlicePath(i)"
+                      class="pie-slice-hit"
+                      (mouseenter)="mostrarTooltipPizza($event, categoria)"
+                      (mousemove)="mostrarTooltipPizza($event, categoria)"
+                    ></path>
+                  }
+                </svg>
+
                 <div class="pie-center">
                   <strong>{{ totalMes() | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</strong>
                   <small>Total</small>
                 </div>
               </div>
 
-              <div class="legend-list">
-                @for (categoria of categoriasAnalise(); track categoria.nome) {
-                  <div class="legend-item">
-                    <span class="legend-dot" [style.background]="categoria.cor"></span>
+              @if (tooltipPizza().visivel) {
+                <div
+                  class="pie-tooltip"
+                  [style.left.px]="tooltipPizza().x"
+                  [style.top.px]="tooltipPizza().y"
+                >
+                  <strong>{{ tooltipPizza().nome }}</strong>
 
-                    <div>
-                      <strong>{{ categoria.nome }}</strong>
-                      <small>
-                        {{ categoria.percentual | number:'1.0-1':'pt-BR' }}%
-                        ·
-                        {{ categoria.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
-                      </small>
-                    </div>
-                  </div>
-                }
-              </div>
+                  <span>
+                    Valor:
+                    <b>{{ tooltipPizza().valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}</b>
+                  </span>
+
+                  <span>
+                    Percentual:
+                    <b>{{ tooltipPizza().percentual | number:'1.0-1':'pt-BR' }}%</b>
+                  </span>
+                </div>
+              }
             </div>
-          }
-        </article>
-      </section>
+
+            <div class="legend-list">
+              @for (categoria of categoriasAnalise(); track categoria.nome) {
+                <div class="legend-item">
+                  <span class="legend-dot" [style.background]="categoria.cor"></span>
+
+                  <div>
+                    <strong>{{ categoria.nome }}</strong>
+                    <small>
+                      {{ categoria.percentual | number:'1.0-1':'pt-BR' }}%
+                      ·
+                      {{ categoria.valor | currency:'BRL':'symbol':'1.2-2':'pt-BR' }}
+                    </small>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </article>
     </section>
   `,
     styles: [`
@@ -379,27 +438,74 @@ type TooltipGrafico = {
       color: #166534;
     }
 
-    .bottom-grid {
-      display: grid;
-      grid-template-columns: 320px minmax(0, 1fr);
-      gap: 18px;
-      align-items: start;
-    }
-
     .filter-card {
-      padding: 22px;
+      padding: 16px 18px;
       display: grid;
+      grid-template-columns: minmax(220px, auto) 220px 200px 150px;
+      align-items: end;
       gap: 14px;
-      align-self: start;
     }
 
-    .filter-card h2 {
+    .filter-heading {
+      display: flex;
+      align-items: center;
+      align-self: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .filter-icon {
+      width: 42px;
+      height: 42px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      color: white;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      box-shadow: 0 10px 22px rgba(37, 99, 235, .22);
+    }
+
+    .filter-icon svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+
+    .filter-heading h2 {
       margin: 0;
-      font-size: 24px;
+      font-size: 17px;
+      line-height: 1.2;
+    }
+
+    .filter-heading small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .filter-card .field {
+      gap: 5px;
+    }
+
+    .filter-card .field input,
+    .filter-card .field select {
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 14px;
     }
 
     .filter-card button {
       justify-content: center;
+      min-height: 44px;
+      border-radius: 14px;
+    }
+
+    .filter-card > .error {
+      grid-column: 1 / -1;
+      padding: 9px 12px;
     }
 
     .chart-card {
@@ -501,9 +607,10 @@ type TooltipGrafico = {
       stroke-width: 3;
     }
 
-    .chart-tooltip {
+    .chart-tooltip,
+    .pie-tooltip {
       position: absolute;
-      z-index: 20;
+      z-index: 30;
       min-width: 190px;
       padding: 12px 14px;
       border-radius: 16px;
@@ -514,7 +621,8 @@ type TooltipGrafico = {
       transform: translateY(-100%);
     }
 
-    .chart-tooltip::after {
+    .chart-tooltip::after,
+    .pie-tooltip::after {
       content: "";
       position: absolute;
       left: 16px;
@@ -524,13 +632,15 @@ type TooltipGrafico = {
       border-color: #0f172a transparent transparent transparent;
     }
 
-    .chart-tooltip strong {
+    .chart-tooltip strong,
+    .pie-tooltip strong {
       display: block;
       font-size: 14px;
       margin-bottom: 8px;
     }
 
-    .chart-tooltip span {
+    .chart-tooltip span,
+    .pie-tooltip span {
       display: flex;
       justify-content: space-between;
       gap: 14px;
@@ -539,7 +649,8 @@ type TooltipGrafico = {
       margin-top: 4px;
     }
 
-    .chart-tooltip b {
+    .chart-tooltip b,
+    .pie-tooltip b {
       color: #ffffff;
     }
 
@@ -613,16 +724,44 @@ type TooltipGrafico = {
       align-items: center;
     }
 
+    .pie-chart-box {
+      position: relative;
+      width: 260px;
+      height: 260px;
+    }
+
     .pie-chart {
+      position: relative;
       width: 260px;
       height: 260px;
       border-radius: 50%;
       display: grid;
       place-items: center;
       box-shadow: 0 20px 60px rgba(15, 23, 42, .12);
+      overflow: visible;
+    }
+
+    .pie-hit-layer {
+      position: absolute;
+      inset: 0;
+      width: 260px;
+      height: 260px;
+      z-index: 3;
+      border-radius: 50%;
+    }
+
+    .pie-slice-hit {
+      fill: transparent;
+      cursor: pointer;
+    }
+
+    .pie-slice-hit:hover {
+      fill: rgba(255, 255, 255, .18);
     }
 
     .pie-center {
+      position: relative;
+      z-index: 4;
       width: 132px;
       height: 132px;
       border-radius: 50%;
@@ -632,6 +771,7 @@ type TooltipGrafico = {
       text-align: center;
       padding: 14px;
       box-shadow: inset 0 0 0 1px rgba(226, 232, 240, .9);
+      pointer-events: none;
     }
 
     .pie-center strong {
@@ -680,8 +820,12 @@ type TooltipGrafico = {
     }
 
     @media (max-width: 1180px) {
-      .bottom-grid {
-        grid-template-columns: 1fr;
+      .filter-card {
+        grid-template-columns: 220px minmax(190px, 1fr) 150px;
+      }
+
+      .filter-heading {
+        grid-column: 1 / -1;
       }
 
       .history-list {
@@ -690,6 +834,23 @@ type TooltipGrafico = {
     }
 
     @media (max-width: 760px) {
+      .filter-card {
+        grid-template-columns: 1fr;
+        padding: 16px;
+      }
+
+      .filter-heading {
+        grid-column: auto;
+      }
+
+      .filter-heading small {
+        white-space: normal;
+      }
+
+      .filter-card button {
+        width: 100%;
+      }
+
       .summary-grid {
         grid-template-columns: 1fr;
       }
@@ -728,6 +889,15 @@ export class ExpenseAnalysisComponent implements OnInit {
         total: 0,
         pago: 0,
         pendente: 0
+    });
+
+    tooltipPizza = signal<TooltipPizza>({
+        visivel: false,
+        x: 0,
+        y: 0,
+        nome: '',
+        valor: 0,
+        percentual: 0
     });
 
     private readonly cores = [
@@ -847,6 +1017,7 @@ export class ExpenseAnalysisComponent implements OnInit {
         this.loading.set(true);
         this.erro.set('');
         this.esconderTooltipGrafico();
+        this.esconderTooltipPizza();
 
         const periodoSelecionado = this.converterMesParaPeriodo(this.form.controls.mes.value);
         const quantidadeMeses = Number(this.form.controls.quantidadeMeses.value);
@@ -1029,6 +1200,94 @@ export class ExpenseAnalysisComponent implements OnInit {
         const larguraUtil = 560;
 
         return larguraUtil / quantidade;
+    }
+
+    mostrarTooltipPizza(event: MouseEvent, categoria: CategoriaAnalise): void {
+        const elemento = event.currentTarget as SVGElement;
+        const container = elemento.closest('.pie-chart-box') as HTMLElement;
+
+        if (!container) {
+            return;
+        }
+
+        const rect = container.getBoundingClientRect();
+
+        this.tooltipPizza.set({
+            visivel: true,
+            x: event.clientX - rect.left + 14,
+            y: event.clientY - rect.top - 18,
+            nome: categoria.nome,
+            valor: categoria.valor,
+            percentual: categoria.percentual
+        });
+    }
+
+    esconderTooltipPizza(): void {
+        this.tooltipPizza.update(tooltip => ({
+            ...tooltip,
+            visivel: false
+        }));
+    }
+
+    getPizzaSlicePath(index: number): string {
+        const categorias = this.categoriasAnalise();
+
+        if (categorias.length === 0 || !categorias[index]) {
+            return '';
+        }
+
+        const startPercent = this.getPizzaStartPercent(index);
+        let endPercent = startPercent + categorias[index].percentual;
+
+        if (endPercent >= 100) {
+            endPercent = 99.999;
+        }
+
+        const startAngle = (startPercent / 100) * 360;
+        const endAngle = (endPercent / 100) * 360;
+
+        return this.describeArc(130, 130, 130, startAngle, endAngle);
+    }
+
+    private getPizzaStartPercent(index: number): number {
+        const categorias = this.categoriasAnalise();
+
+        return categorias
+            .slice(0, index)
+            .reduce((acc, categoria) => acc + categoria.percentual, 0);
+    }
+
+    private describeArc(
+        cx: number,
+        cy: number,
+        radius: number,
+        startAngle: number,
+        endAngle: number
+    ): string {
+        const start = this.polarToCartesian(cx, cy, radius, endAngle);
+        const end = this.polarToCartesian(cx, cy, radius, startAngle);
+        const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+
+        return [
+            `M ${cx} ${cy}`,
+            `L ${start.x} ${start.y}`,
+            `A ${radius} ${radius} 0 ${largeArcFlag} 0 ${end.x} ${end.y}`,
+            'Z'
+        ].join(' ');
+    }
+
+    private polarToCartesian(
+        cx: number,
+        cy: number,
+        radius: number,
+        angleInDegrees: number
+    ): { x: number; y: number } {
+        const angleInRadians = ((angleInDegrees - 90) * Math.PI) / 180;
+
+        return {
+            x: cx + radius * Math.cos(angleInRadians),
+            y: cy + radius * Math.sin(angleInRadians)
+        };
     }
 
     private montarAnaliseCategorias(gastos: Gasto[]): CategoriaAnalise[] {

@@ -21,10 +21,11 @@ import { SessionTimeoutService } from '../core/services/session-timeout.service'
 
             <nav>
                 <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
-                <a routerLink="/gastos" routerLinkActive="active">Gastos</a>
+                <a routerLink="/gastos" routerLinkActive="active">Novo gasto</a>
                 <a routerLink="/ver-gastos" routerLinkActive="active">Ver gastos</a>
                 <a routerLink="/replicar-gastos" routerLinkActive="active">Replicar gastos</a>
                 <a routerLink="/analise-gastos" routerLinkActive="active">Análise de gastos</a>
+                <a routerLink="/analise-fatura" routerLinkActive="active">Analisar fatura</a>
                 @if (isAdmin()) {
                     <a routerLink="/ultimos-acessos" routerLinkActive="active">
                         Últimos acessos

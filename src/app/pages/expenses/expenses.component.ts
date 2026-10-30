@@ -121,11 +121,18 @@ import { CategoriaService } from '../../core/services/categoria.service';
             <small>{{ gastosFiltrados().length }} registro(s)</small>
           </div>
 
-          <input
-            [value]="filtro()"
-            (input)="filtro.set($any($event.target).value)"
-            placeholder="Buscar descrição..."
-          >
+          <label class="search-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m20.7 19.3-4.2-4.2a7 7 0 1 0-1.4 1.4l4.2 4.2 1.4-1.4ZM5 11a6 6 0 1 1 12 0 6 6 0 0 1-12 0Z"/>
+            </svg>
+            <input
+              type="search"
+              aria-label="Pesquisar gastos"
+              [value]="filtro()"
+              (input)="filtro.set($any($event.target).value)"
+              placeholder="Nome, descrição ou categoria..."
+            >
+          </label>
         </div>
 
         @if (loading()) {
@@ -291,11 +298,43 @@ import { CategoriaService } from '../../core/services/categoria.service';
       color: var(--muted);
     }
 
-    .toolbar input {
+    .search-field {
+      min-width: 300px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 12px 14px;
-      min-width: 260px;
+      padding: 0 14px;
+      background: white;
+      color: #64748b;
+      transition: border-color .2s ease, box-shadow .2s ease;
+    }
+
+    .search-field:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, .12);
+    }
+
+    .search-field svg {
+      width: 19px;
+      height: 19px;
+      flex: 0 0 auto;
+      fill: currentColor;
+    }
+
+    .search-field input {
+      width: 100%;
+      min-width: 0;
+      padding: 12px 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+    }
+
+    .search-field input::-webkit-search-cancel-button {
+      cursor: pointer;
     }
 
     .table {
@@ -519,7 +558,7 @@ import { CategoriaService } from '../../core/services/categoria.service';
         display: block;
       }
 
-      .toolbar input {
+      .search-field {
         width: 100%;
         margin-top: 14px;
         min-width: 0;
@@ -552,18 +591,30 @@ export class ExpensesComponent implements OnInit {
     idsPagosRecentemente = signal<number[]>([]);
 
     gastosFiltrados = computed(() => {
-        const termo = this.filtro().toLowerCase().trim();
+        const termo = this.normalizarPesquisa(this.filtro());
 
         if (!termo) {
             return this.gastos();
         }
 
-        return this.gastos().filter(gasto =>
-            `${gasto.descricao ?? ''} ${gasto.nomeCategoria ?? ''}`
-                .toLowerCase()
-                .includes(termo)
-        );
+        return this.gastos().filter(gasto => {
+            const conteudo = [
+                gasto.descricao,
+                gasto.nomeCategoria,
+                gasto.categoria
+            ].filter(Boolean).join(' ');
+
+            return this.normalizarPesquisa(conteudo).includes(termo);
+        });
     });
+
+    private normalizarPesquisa(valor: string): string {
+        return valor
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+    }
 
     form = this.fb.nonNullable.group({
         descricao: ['', Validators.required],

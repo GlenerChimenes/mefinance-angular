@@ -1,21 +1,20 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { AccessLog } from '../../core/models/access-log.models';
 import { AccessLogService } from '../../core/services/access-log.service';
 
 @Component({
     selector: 'app-access-logs',
     standalone: true,
-    imports: [DatePipe],
+    imports: [],
     template: `
     <section class="container page-head">
       <div>
         <span class="eyebrow">Administração</span>
         <h1>Últimos acessos</h1>
-        <p>Visualize os últimos acessos dos usuários ao sistema.</p>
+        <p>Visualize os acessos dos usuários ao sistema.</p>
       </div>
 
-      <button class="btn btn-primary" (click)="carregar()">
+      <button class="btn btn-primary" (click)="carregarPagina(paginaAtual())">
         Atualizar
       </button>
     </section>
@@ -25,7 +24,13 @@ import { AccessLogService } from '../../core/services/access-log.service';
         <div class="toolbar">
           <div>
             <h2>Acessos recentes</h2>
-            <small>{{ total() }} registro(s)</small>
+            <small>
+              {{ total() }} registro(s) encontrados
+            </small>
+          </div>
+
+          <div class="page-size-info">
+            {{ tamanhoPagina }} registros por página
           </div>
         </div>
 
@@ -50,15 +55,47 @@ import { AccessLogService } from '../../core/services/access-log.service';
                   <small>ID #{{ log.id }}</small>
                 </span>
 
-                <span>{{ log.email }}</span>
+                <span>{{ log.email || '-' }}</span>
 
                 <span>{{ formatarDataHora(log.dataAcesso) }}</span>
 
-                  <span class="ip-cell" [title]="log.ip || '-'">{{ simplificarIp(log.ip) }}</span>
+                <span class="ip-cell" [title]="log.ip || '-'">
+                  {{ simplificarIp(log.ip) }}
+                </span>
 
-                <span class="user-agent">{{ simplificarUserAgent(log.userAgent) }}</span>
+                <span class="user-agent" [title]="log.userAgent || '-'">
+                  {{ simplificarUserAgent(log.userAgent) }}
+                </span>
               </div>
             }
+          </div>
+
+          <div class="pagination">
+            <button
+              type="button"
+              class="page-arrow"
+              (click)="voltarPagina()"
+              [disabled]="paginaAtual() === 0 || loading()"
+              title="Página anterior"
+            >
+              ←
+            </button>
+
+            <div class="page-info">
+              <strong>Página {{ paginaAtual() + 1 }}</strong>
+              <span>de {{ totalPaginas() || 1 }}</span>
+              <small>{{ tamanhoPagina }} registros por página</small>
+            </div>
+
+            <button
+              type="button"
+              class="page-arrow"
+              (click)="avancarPagina()"
+              [disabled]="paginaAtual() + 1 >= totalPaginas() || loading()"
+              title="Próxima página"
+            >
+              →
+            </button>
           </div>
         }
       </article>
@@ -111,6 +148,16 @@ import { AccessLogService } from '../../core/services/access-log.service';
       color: var(--muted);
     }
 
+    .page-size-info {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #2563eb;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
     .table {
       width: 100%;
       display: block;
@@ -150,6 +197,62 @@ import { AccessLogService } from '../../core/services/access-log.service';
       line-height: 1.4;
     }
 
+    .ip-cell {
+      display: block;
+      max-width: 130px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      margin-top: 24px;
+    }
+
+    .page-arrow {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: #2563eb;
+      font-size: 24px;
+      font-weight: 900;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: .2s ease;
+    }
+
+    .page-arrow:hover:not(:disabled) {
+      background: #2563eb;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .page-arrow:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+
+    .page-info {
+      display: grid;
+      justify-items: center;
+      gap: 2px;
+      min-width: 180px;
+      color: #0f172a;
+    }
+
+    .page-info span,
+    .page-info small {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
     @media (max-width: 800px) {
       .page-head {
         display: block;
@@ -159,45 +262,74 @@ import { AccessLogService } from '../../core/services/access-log.service';
         margin-top: 16px;
       }
 
+      .toolbar {
+        display: block;
+      }
+
+      .page-size-info {
+        display: inline-block;
+        margin-top: 12px;
+      }
+
       h1 {
         font-size: 34px;
       }
-    }
-    .ip-cell {
-      display: block;
-      max-width: 130px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
   `]
 })
 export class AccessLogsComponent implements OnInit {
     private readonly service = inject(AccessLogService);
 
+    readonly tamanhoPagina = 20;
+
     loading = signal(false);
     logs = signal<AccessLog[]>([]);
     total = signal(0);
+    paginaAtual = signal(0);
+    totalPaginas = signal(0);
 
     ngOnInit(): void {
-        this.carregar();
+        this.carregarPagina(0);
     }
 
-    carregar(): void {
+    carregarPagina(pagina: number): void {
         this.loading.set(true);
 
-        this.service.listar(0, 30).subscribe({
+        this.service.listar(pagina, this.tamanhoPagina).subscribe({
             next: page => {
                 this.logs.set(page.content ?? []);
                 this.total.set(page.totalElements ?? 0);
+                this.totalPaginas.set(page.totalPages ?? 0);
+                this.paginaAtual.set(page.number ?? pagina);
             },
             error: error => {
                 console.error('Erro ao carregar acessos:', error);
                 this.logs.set([]);
                 this.total.set(0);
+                this.totalPaginas.set(0);
             },
             complete: () => this.loading.set(false)
         });
+    }
+
+    voltarPagina(): void {
+        const paginaAnterior = this.paginaAtual() - 1;
+
+        if (paginaAnterior < 0) {
+            return;
+        }
+
+        this.carregarPagina(paginaAnterior);
+    }
+
+    avancarPagina(): void {
+        const proximaPagina = this.paginaAtual() + 1;
+
+        if (proximaPagina >= this.totalPaginas()) {
+            return;
+        }
+
+        this.carregarPagina(proximaPagina);
     }
 
     formatarDataHora(data?: string): string {
@@ -210,6 +342,7 @@ export class AccessLogsComponent implements OnInit {
         }
 
         const date = new Date(data);
+
         return new Intl.DateTimeFormat('pt-BR', {
             dateStyle: 'short',
             timeStyle: 'medium'
@@ -233,6 +366,10 @@ export class AccessLogsComponent implements OnInit {
             return '-';
         }
 
+        if (userAgent.includes('Edg')) {
+            return 'Microsoft Edge';
+        }
+
         if (userAgent.includes('Chrome')) {
             return 'Chrome / Chromium';
         }
@@ -243,10 +380,6 @@ export class AccessLogsComponent implements OnInit {
 
         if (userAgent.includes('Safari') && !userAgent.includes('Chrome')) {
             return 'Safari';
-        }
-
-        if (userAgent.includes('Edg')) {
-            return 'Microsoft Edge';
         }
 
         return userAgent.slice(0, 80);

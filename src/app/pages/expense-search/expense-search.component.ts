@@ -20,13 +20,24 @@
     
         <section class="container search-grid">
           <form class="card filter-card" [formGroup]="form" (ngSubmit)="pesquisar()">
-            <h2>Pesquisar período</h2>
+            <div class="filter-heading">
+              <span class="filter-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M7 2h2v2h6V2h2v2h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3V2Zm13 8H4v10h16V10ZM4 8h16V6H4v2Z"/>
+                </svg>
+              </span>
+
+              <div>
+                <h2>Pesquisar período</h2>
+                <small>Encontre seus gastos rapidamente</small>
+              </div>
+            </div>
     
             @if (erro()) {
               <div class="error">{{ erro() }}</div>
             }
     
-            <div class="field">
+            <div class="field month-field">
               <label>Mês</label>
               <input formControlName="mes" type="month">
     
@@ -35,7 +46,7 @@
               }
             </div>
     
-            <div class="field">
+            <div class="field term-field">
               <label>Filtro</label>
               <input
                 formControlName="termo"
@@ -281,23 +292,76 @@
     
         .search-grid {
           display: grid;
-          grid-template-columns: 360px minmax(0, 1fr);
           gap: 18px;
-          align-items: start;
         }
     
         .filter-card {
-          padding: 24px;
+          padding: 16px 18px;
           display: grid;
-          gap: 16px;
+          grid-template-columns: minmax(210px, auto) 200px minmax(260px, 1fr) 140px;
+          align-items: end;
+          gap: 14px;
         }
     
-        .filter-card h2 {
+        .filter-heading {
+          display: flex;
+          align-items: center;
+          align-self: center;
+          gap: 11px;
+          min-width: 0;
+        }
+
+        .filter-icon {
+          width: 42px;
+          height: 42px;
+          flex: 0 0 auto;
+          display: grid;
+          place-items: center;
+          border-radius: 14px;
+          color: white;
+          background: linear-gradient(135deg, #2563eb, #7c3aed);
+          box-shadow: 0 10px 22px rgba(37, 99, 235, .22);
+        }
+
+        .filter-icon svg {
+          width: 20px;
+          height: 20px;
+          fill: currentColor;
+        }
+
+        .filter-heading h2 {
           margin: 0;
+          font-size: 17px;
+          line-height: 1.2;
+        }
+
+        .filter-heading small {
+          display: block;
+          margin-top: 3px;
+          color: var(--muted);
+          font-size: 12px;
+          white-space: nowrap;
+        }
+
+        .filter-card .field {
+          gap: 5px;
+        }
+
+        .filter-card .field input {
+          min-height: 44px;
+          padding: 10px 12px;
+          border-radius: 14px;
         }
     
         .filter-card button {
           justify-content: center;
+          min-height: 44px;
+          border-radius: 14px;
+        }
+
+        .filter-card > .error {
+          grid-column: 1 / -1;
+          padding: 9px 12px;
         }
     
         .results-area {
@@ -550,8 +614,12 @@
         }
     
         @media (max-width: 1050px) {
-          .search-grid {
-            grid-template-columns: 1fr;
+          .filter-card {
+            grid-template-columns: 190px minmax(220px, 1fr) 130px;
+          }
+
+          .filter-heading {
+            grid-column: 1 / -1;
           }
     
           .summary-grid {
@@ -560,6 +628,23 @@
         }
     
         @media (max-width: 640px) {
+          .filter-card {
+            grid-template-columns: 1fr;
+            padding: 16px;
+          }
+
+          .filter-heading {
+            grid-column: auto;
+          }
+
+          .filter-heading small {
+            white-space: normal;
+          }
+
+          .filter-card button {
+            width: 100%;
+          }
+
           .summary-grid {
             grid-template-columns: 1fr;
           }

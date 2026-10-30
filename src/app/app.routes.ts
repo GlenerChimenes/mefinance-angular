@@ -10,6 +10,7 @@ import { ReplicateExpensesComponent } from './pages/replicate-expenses/replicate
 import { AccessLogsComponent } from './pages/access-logs/access-logs.component';
 import { adminGuard } from './core/services/admin.guard';
 import { ExpenseAnalysisComponent } from './pages/expense-analysis/expense-analysis.component';
+import { InvoiceAnalysisComponent } from './pages/invoice-analysis/invoice-analysis.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -25,6 +26,7 @@ export const routes: Routes = [
       { path: 'ver-gastos', component: ExpenseSearchComponent },
       { path: 'replicar-gastos', component: ReplicateExpensesComponent },
       { path: 'analise-gastos', component: ExpenseAnalysisComponent },
+      { path: 'analise-fatura', component: InvoiceAnalysisComponent },
       {
             path: 'ultimos-acessos',
             component: AccessLogsComponent,
