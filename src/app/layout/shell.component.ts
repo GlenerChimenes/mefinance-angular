@@ -25,6 +25,7 @@ import { SessionTimeoutService } from '../core/services/session-timeout.service'
                 <a routerLink="/ver-gastos" routerLinkActive="active">Ver gastos</a>
                 <a routerLink="/replicar-gastos" routerLinkActive="active">Replicar gastos</a>
                 <a routerLink="/analise-gastos" routerLinkActive="active">Análise de gastos</a>
+                <a routerLink="/analise-anual" routerLinkActive="active">Análise anual de gastos</a>
                 <a routerLink="/analise-fatura" routerLinkActive="active">Analisar fatura</a>
                 @if (isAdmin()) {
                     <a routerLink="/ultimos-acessos" routerLinkActive="active">

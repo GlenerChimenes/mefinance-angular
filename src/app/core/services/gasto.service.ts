@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Gasto, Page, ResumoGastos } from '../models/gasto.models';
+import { AnaliseAnualGastos, Gasto, Page, ResumoGastos } from '../models/gasto.models';
 import { TokenService } from './token.service';
 
 @Injectable({ providedIn: 'root' })
@@ -74,6 +74,17 @@ export class GastoService {
             .set('periodo', periodo);
 
         return this.http.get<ResumoGastos>(this.baseUrl, { params });
+    }
+
+    analisarAno(ano: number, termo = ''): Observable<AnaliseAnualGastos> {
+        let params = new HttpParams().set('ano', ano);
+        const termoNormalizado = termo.trim();
+
+        if (termoNormalizado) {
+            params = params.set('termo', termoNormalizado);
+        }
+
+        return this.http.get<AnaliseAnualGastos>(`${this.baseUrl}/analise-anual`, { params });
     }
 
     atualizar(id: number, gasto: Gasto): Observable<Gasto> {

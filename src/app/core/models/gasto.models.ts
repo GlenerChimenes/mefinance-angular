@@ -36,3 +36,18 @@ export interface Categoria {
     id: number;
     nome: string;
 }
+
+export interface AnaliseAnualMes {
+    mes: number;
+    total: number;
+    quantidade: number;
+}
+
+export interface AnaliseAnualGastos {
+    ano: number;
+    termo: string;
+    total: number;
+    quantidade: number;
+    meses: AnaliseAnualMes[];
+    gastos: Gasto[];
+}
