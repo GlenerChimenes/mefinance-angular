@@ -1,9 +1,9 @@
     import { Component, OnInit, computed, inject, signal } from '@angular/core';
     import { CurrencyPipe, DatePipe } from '@angular/common';
     import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-    import { Gasto, ResumoGastos } from '../../core/models/gasto.models';
+    import { Categoria, Gasto, ResumoGastos } from '../../core/models/gasto.models';
     import { GastoService } from '../../core/services/gasto.service';
-    import { Router } from '@angular/router';
+    import { CategoriaService } from '../../core/services/categoria.service';
     
     @Component({
         selector: 'app-expense-search',
@@ -126,6 +126,87 @@
                   </div>
 
                     @for (gasto of gastosFiltrados(); track $index) {
+                        @if (linhaEditandoId() === gasto.id) {
+                            <form
+                                    class="row row-edit"
+                                    [formGroup]="linhaForm"
+                                    (ngSubmit)="salvarLinha(gasto)"
+                            >
+                                <input
+                                        class="inline-control"
+                                        formControlName="descricao"
+                                        aria-label="Descrição"
+                                        placeholder="Descrição"
+                                >
+
+                                <select
+                                        class="inline-control"
+                                        formControlName="idCategoria"
+                                        aria-label="Categoria"
+                                >
+                                    <option [ngValue]="0">Sem categoria</option>
+                                    @for (categoria of categorias(); track categoria.id) {
+                                        <option [ngValue]="categoria.id">{{ categoria.nome }}</option>
+                                    }
+                                </select>
+
+                                <input
+                                        class="inline-control"
+                                        formControlName="dataVencimento"
+                                        type="date"
+                                        aria-label="Data de vencimento"
+                                >
+
+                                <select class="inline-control" formControlName="situacao" aria-label="Situação">
+                                    <option value="PENDENTE">Pendente</option>
+                                    <option value="PAGO">Pago</option>
+                                    <option value="CANCELADO">Cancelado</option>
+                                </select>
+
+                                <input
+                                        class="inline-control inline-money"
+                                        formControlName="valor"
+                                        type="number"
+                                        inputmode="decimal"
+                                        min="0.01"
+                                        step="0.01"
+                                        aria-label="Valor"
+                                >
+
+                                <span class="row-actions">
+                                    <button
+                                            type="submit"
+                                            class="icon-btn icon-btn-save"
+                                            [disabled]="salvandoLinha()"
+                                            title="Salvar alterações"
+                                            aria-label="Salvar alterações"
+                                    >
+                                        @if (salvandoLinha()) {
+                                            <span class="spinner spinner-blue"></span>
+                                        } @else {
+                                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                                <path d="M9.2 16.6 4.9 12.3 3.5 13.7 9.2 19.4 21 7.6 19.6 6.2 9.2 16.6Z"/>
+                                            </svg>
+                                        }
+                                        <span class="tooltip">Salvar</span>
+                                    </button>
+
+                                    <button
+                                            type="button"
+                                            class="icon-btn icon-btn-cancel"
+                                            [disabled]="salvandoLinha()"
+                                            title="Cancelar edição"
+                                            aria-label="Cancelar edição"
+                                            (click)="cancelarEdicaoLinha()"
+                                    >
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z"/>
+                                        </svg>
+                                        <span class="tooltip">Cancelar</span>
+                                    </button>
+                                </span>
+                            </form>
+                        } @else {
                         <div
                                 class="row"
                                 [class.row-paid-flash]="foiPagoRecentemente(gasto)"
@@ -158,15 +239,15 @@
       <button
               type="button"
               class="icon-btn icon-btn-edit"
-              title="Editar"
-              aria-label="Editar"
-              (click)="editar(gasto)"
+              title="Alterar"
+              aria-label="Alterar"
+              (click)="editarLinha(gasto)"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 20h4l10.8-10.8a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16v4Zm2-3.2 9.8-9.8 1.2 1.2L7.2 18H6v-1.2ZM14.8 6 16 4.8 17.2 6 16 7.2 14.8 6Z"/>
         </svg>
 
-        <span class="tooltip">Editar</span>
+        <span class="tooltip">Alterar</span>
       </button>
 
       <button
@@ -206,6 +287,7 @@
                                 }
     </span>
                         </div>
+                        }
                     }
                 </div>
               }
@@ -436,6 +518,38 @@
             box-shadow: inset 4px 0 0 #22c55e;
           }
 
+          .row-edit {
+            margin: 6px -10px;
+            padding: 12px 10px;
+            border: 1px solid #c7d2fe;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #f8faff, #ffffff);
+            box-shadow: 0 12px 28px rgba(79, 70, 229, .08);
+          }
+
+          .inline-control {
+            width: 100%;
+            min-width: 0;
+            min-height: 38px;
+            padding: 8px 9px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            background: #fff;
+            color: var(--text);
+            font: inherit;
+            outline: none;
+          }
+
+          .inline-control:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, .12);
+          }
+
+          .inline-money {
+            text-align: right;
+            font-weight: 800;
+          }
+
           .row-actions {
             display: flex;
             align-items: center;
@@ -497,6 +611,21 @@
           .icon-btn-pay {
             background: #dcfce7;
             color: #15803d;
+          }
+
+          .icon-btn-save {
+            background: #dbeafe;
+            color: #1d4ed8;
+          }
+
+          .icon-btn-cancel {
+            background: #f1f5f9;
+            color: #475569;
+          }
+
+          .spinner-blue {
+            border-color: rgba(37, 99, 235, .2);
+            border-top-color: #2563eb;
           }
 
           .icon-btn-pay:hover:not(:disabled) {
@@ -668,17 +797,28 @@
     export class ExpenseSearchComponent implements OnInit {
         private readonly fb = inject(FormBuilder);
         private readonly gastoService = inject(GastoService);
-        private readonly router = inject(Router);
+        private readonly categoriaService = inject(CategoriaService);
     
         loading = signal(false);
         erro = signal('');
         pesquisou = signal(false);
         gastos = signal<Gasto[]>([]);
+        categorias = signal<Categoria[]>([]);
         periodoPesquisado = signal<number | null>(null);
+        linhaEditandoId = signal<number | null>(null);
+        salvandoLinha = signal(false);
     
         form = this.fb.nonNullable.group({
             mes: [this.getMesAtualInput(), Validators.required],
             termo: ['']
+        });
+
+        linhaForm = this.fb.nonNullable.group({
+            descricao: ['', Validators.required],
+            valor: [0, [Validators.required, Validators.min(0.01)]],
+            dataVencimento: ['', Validators.required],
+            situacao: ['PENDENTE', Validators.required],
+            idCategoria: [0]
         });
     
         gastosFiltrados = computed(() => {
@@ -726,6 +866,7 @@
         });
     
         ngOnInit(): void {
+            this.carregarCategorias();
             this.pesquisar();
         }
     
@@ -795,19 +936,59 @@
             return Number(`${ano}${mes}`);
         }
     
-        editar(gasto: Gasto): void {
+        editarLinha(gasto: Gasto): void {
             if (!gasto.id) {
                 return;
             }
-    
-            this.router.navigate(['/gastos'], {
-                queryParams: {
-                    periodo: gasto.periodo
+
+            this.erro.set('');
+            this.linhaEditandoId.set(gasto.id);
+            this.linhaForm.reset({
+                descricao: gasto.descricao ?? '',
+                valor: Number(gasto.valor ?? 0),
+                dataVencimento: this.dataParaInput(gasto.dataVencimento),
+                situacao: gasto.situacao || 'PENDENTE',
+                idCategoria: gasto.idCategoria ?? 0
+            });
+        }
+
+        salvarLinha(gasto: Gasto): void {
+            if (!gasto.id || this.linhaForm.invalid) {
+                this.linhaForm.markAllAsTouched();
+                this.erro.set('Preencha a descrição, o valor e o vencimento corretamente.');
+                return;
+            }
+
+            const valores = this.linhaForm.getRawValue();
+            const payload: Gasto = {
+                ...gasto,
+                descricao: valores.descricao.trim(),
+                valor: Number(valores.valor),
+                dataVencimento: this.formatarDataParaBackend(valores.dataVencimento),
+                periodo: this.converterDataParaPeriodo(valores.dataVencimento),
+                situacao: valores.situacao,
+                idCategoria: valores.idCategoria || undefined
+            };
+
+            this.salvandoLinha.set(true);
+            this.erro.set('');
+
+            this.gastoService.atualizar(gasto.id, payload).subscribe({
+                next: () => {
+                    this.cancelarEdicaoLinha();
+                    this.pesquisar();
                 },
-                state: {
-                    gastoEditar: gasto
+                error: error => {
+                    console.error('Erro ao alterar gasto na linha:', error);
+                    this.erro.set('Não foi possível salvar as alterações desse gasto.');
+                    this.salvandoLinha.set(false);
                 }
             });
+        }
+
+        cancelarEdicaoLinha(): void {
+            this.linhaEditandoId.set(null);
+            this.salvandoLinha.set(false);
         }
     
         excluir(gasto: Gasto): void {
@@ -906,5 +1087,38 @@
             const mes = periodoTexto.slice(4, 6);
     
             return `${mes}/${ano}`;
+        }
+
+        private carregarCategorias(): void {
+            this.categoriaService.listar().subscribe({
+                next: categorias => this.categorias.set(categorias),
+                error: error => {
+                    console.error('Erro ao carregar categorias:', error);
+                    this.erro.set('Não foi possível carregar as categorias.');
+                }
+            });
+        }
+
+        private dataParaInput(data?: string): string {
+            if (!data) {
+                return '';
+            }
+
+            if (data.includes('/')) {
+                const [dia, mes, ano] = data.slice(0, 10).split('/');
+                return `${ano}-${mes}-${dia}`;
+            }
+
+            return data.slice(0, 10);
+        }
+
+        private formatarDataParaBackend(data: string): string {
+            const [ano, mes, dia] = data.split('-');
+            return `${dia}/${mes}/${ano}`;
+        }
+
+        private converterDataParaPeriodo(data: string): number {
+            const [ano, mes] = data.split('-');
+            return Number(`${ano}${mes}`);
         }
     }
